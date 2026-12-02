@@ -41,14 +41,30 @@ jobs:
           }
       - name: Write preview-only Worker configuration
         run: |
+          cat > preview-worker.mjs <<'EOF'
+          export default {
+            async fetch(request, env) {
+              const response = await env.ASSETS.fetch(request);
+              const headers = new Headers(response.headers);
+              headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+              headers.set("Cache-Control", "no-store");
+              return new Response(response.body, {
+                status: response.status, statusText: response.statusText, headers
+              });
+            }
+          };
+          EOF
           cat > wrangler.preview.jsonc <<'EOF'
           {
             "$schema": "node_modules/wrangler/config-schema.json",
             "name": "nerding-upgrade-preview",
+            "main": "./preview-worker.mjs",
             "workers_dev": true,
             "compatibility_date": "2026-09-08",
             "assets": {
               "directory": "./out",
+              "binding": "ASSETS",
+              "run_worker_first": true,
               "not_found_handling": "404-page",
               "html_handling": "auto-trailing-slash"
             }
@@ -61,3 +77,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npx wrangler deploy --config wrangler.preview.jsonc
+          URL="https://nerding-upgrade-preview.carpick.workers.dev"
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 3 "$URL/workflow/" -o /tmp/preview-workflow.html
+          grep -Fq "작업 전체를 설계하세요" /tmp/preview-workflow.html
+          curl -fsSI --retry 8 --retry-all-errors --retry-delay 3 "$URL/" | grep -i "x-robots-tag: noindex"
+          echo "PREVIEW_VERIFIED=$URL"
