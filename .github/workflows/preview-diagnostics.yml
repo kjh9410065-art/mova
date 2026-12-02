@@ -52,4 +52,11 @@ jobs:
               echo "::warning::Missing noindex header: $site"
             fi
           done
+          echo "=== MINGKA detailed paths and redirects ==="
+          for path in / /total-cost-compare.html /total-cost-compare /total-cost-compare/; do
+            echo "MINGKA PATH: $path"
+            curl -sS -L -D /tmp/mingka-h -o /tmp/mingka-b -w 'CODE=%{http_code} EFFECTIVE=%{url_effective}\n' --max-time 18 "https://mingka-upgrade-preview.carpick.workers.dev$path" || true
+            grep -Ei '^(HTTP/|location:|x-robots-tag:)' /tmp/mingka-h || true
+            grep -Eo '<title>[^<]*|scenario-list|mingka\.tcflick\.com' /tmp/mingka-b | head -10 || true
+          done
           test "$FAILURES" -eq 0
