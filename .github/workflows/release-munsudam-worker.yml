@@ -1,0 +1,65 @@
+name: Publish approved MUNSUDAM Worker assets
+on:
+  push:
+    branches: [feature/2026-12-upgrade]
+    paths: [".github/workflows/release-munsudam-worker.yml"]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: kjh9410065-art/MUNSUDAM
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy existing munsudam Worker with approved main assets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          grep -Fq 'signature-pad' script.js
+          mkdir release-assets
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='release-assets/' ./ release-assets/
+          cat > release-worker.mjs <<'EOF'
+          // Static MUNSUDAM assets: all data entry and signatures stay in the browser.
+          export default {
+            async fetch(request, env) {
+              return env.ASSETS.fetch(request);
+            }
+          };
+          EOF
+          cat > wrangler.release.json <<'EOF'
+          {
+            "name": "munsudam",
+            "main": "./release-worker.mjs",
+            "workers_dev": false,
+            "compatibility_date": "2026-09-13",
+            "assets": {
+              "directory": "./release-assets",
+              "binding": "ASSETS",
+              "run_worker_first": true,
+              "html_handling": "auto-trailing-slash"
+            }
+          }
+          EOF
+          node -e "let c=require('./wrangler.release.json');if(c.name!=='munsudam'||c.workers_dev!==false||c.routes||c.route)process.exit(1)"
+          npx --yes wrangler@4 deploy --config wrangler.release.json
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if curl -fsSL --max-time 30 'https://munsudam.tcflick.com/script.js' -o /tmp/munsudam-script &&
+               grep -Fq 'signature-pad' /tmp/munsudam-script; then
+              curl -fsSL --max-time 30 'https://munsudam.tcflick.com/' -o /tmp/munsudam-home
+              grep -Fq '문서담' /tmp/munsudam-home
+              echo 'MUNSUDAM_PRODUCTION_VERIFIED'
+              exit 0
+            fi
+            sleep 4
+          done
+          echo '::error::MUNSUDAM custom domain did not serve new version'
+          exit 1
