@@ -1,0 +1,151 @@
+name: Six isolated TCFLiCK preview websites
+
+on:
+  push:
+    branches:
+      - feature/2026-12-upgrade
+    paths:
+      - ".github/workflows/preview-network.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tcflick-network-preview-2026-12
+  cancel-in-progress: true
+
+jobs:
+  isolated-preview:
+    name: "Preview ${{ matrix.repo }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repo: tcflick
+            name: tcflick-upgrade-preview
+            assets: root
+            with_worker: "false"
+            check_path: /
+            check_text: portfolio-search-input
+          - repo: mingka
+            name: mingka-upgrade-preview
+            assets: root
+            with_worker: "true"
+            check_path: /total-cost-compare.html
+            check_text: scenario-list
+          - repo: movoka
+            name: movoka-upgrade-preview
+            assets: public
+            with_worker: "true"
+            check_path: /
+            check_text: fav-toggle
+          - repo: noviq
+            name: noviq-upgrade-preview
+            assets: public
+            with_worker: "false"
+            check_path: /seller-profit.html
+            check_text: 온라인 판매자 순수익
+          - repo: MUNSUDAM
+            name: munsudam-upgrade-preview
+            assets: root
+            with_worker: "false"
+            check_path: /script.js
+            check_text: signature-pad
+          - repo: flick-photo
+            name: flickphoto-upgrade-preview
+            assets: dist
+            with_worker: "false"
+            check_path: /app.js
+            check_text: extractPalette
+
+    steps:
+      - name: Checkout feature branch of selected repository
+        uses: actions/checkout@v4
+        with:
+          repository: kjh9410065-art/${{ matrix.repo }}
+          ref: feature/2026-12-upgrade
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Assemble an isolated Worker preview
+        env:
+          PREVIEW_NAME: ${{ matrix.name }}
+          SOURCE_ASSETS: ${{ matrix.assets }}
+          ORIGINAL_WORKER: ${{ matrix.with_worker }}
+        run: |
+          set -euo pipefail
+          if [[ "$SOURCE_ASSETS" == "root" ]]; then
+            mkdir -p preview-public
+            # Keep site assets and documents, not the repository's Git history.
+            rsync -a --exclude='.git/' --exclude='.github/' --exclude='node_modules/' --exclude='preview-public/' ./ preview-public/
+            ASSET_DIR="./preview-public"
+          elif [[ "$SOURCE_ASSETS" == "public" ]]; then
+            ASSET_DIR="./public"
+          else
+            ASSET_DIR="./dist"
+          fi
+          test -f "$ASSET_DIR/index.html"
+          if [[ "$ORIGINAL_WORKER" == "true" ]]; then
+            test -f worker.js
+            cat > preview-worker.mjs <<'EOF'
+          import original from "./worker.js";
+          export default {
+            async fetch(request, env, ctx) {
+              const response = await original.fetch(request, env, ctx);
+              const headers = new Headers(response.headers);
+              headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+              headers.set("Cache-Control", "no-store");
+              return new Response(response.body, {
+                status: response.status, statusText: response.statusText, headers
+              });
+            }
+          };
+          EOF
+          else
+            cat > preview-worker.mjs <<'EOF'
+          export default {
+            async fetch(request, env) {
+              const response = await env.ASSETS.fetch(request);
+              const headers = new Headers(response.headers);
+              headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+              headers.set("Cache-Control", "no-store");
+              return new Response(response.body, {
+                status: response.status, statusText: response.statusText, headers
+              });
+            }
+          };
+          EOF
+          fi
+          printf '%s\n' '{"name":"'"$PREVIEW_NAME"'","main":"./preview-worker.mjs","workers_dev":true,"compatibility_date":"2026-09-13","assets":{"directory":"'"$ASSET_DIR"'","binding":"ASSETS","run_worker_first":true,"html_handling":"auto-trailing-slash"}}' > wrangler.preview.json
+          node -e "const c=require('./wrangler.preview.json');if(!c.name.endsWith('-upgrade-preview')||c.workers_dev!==true||c.routes||c.route)process.exit(1)"
+          echo "Preview worker name: $PREVIEW_NAME"
+          echo "Source commit: $(git rev-parse HEAD)"
+
+      - name: Verify deployment credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+
+      - name: Deploy preview Worker without production routes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CHECK_PATH: ${{ matrix.check_path }}
+          CHECK_TEXT: ${{ matrix.check_text }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy --config wrangler.preview.json 2>&1 | tee /tmp/preview-deploy.log
+          URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]+\.workers\.dev' /tmp/preview-deploy.log | tail -1)"
+          test -n "$URL" || { echo "::error::No preview URL in Wrangler output"; exit 1; }
+          echo "Preview website: $URL"
+          curl -fsSL --retry 7 --retry-delay 3 --connect-timeout 12 "$URL$CHECK_PATH" -o /tmp/preview-verify.txt
+          grep -Fq "$CHECK_TEXT" /tmp/preview-verify.txt || { echo "::error::Preview feature check failed at $URL$CHECK_PATH"; exit 1; }
+          curl -fsSI --retry 3 "$URL/" | grep -i 'x-robots-tag: noindex' || { echo "::error::Preview missing noindex headers"; exit 1; }
+          echo "PREVIEW_VERIFIED=$URL"
