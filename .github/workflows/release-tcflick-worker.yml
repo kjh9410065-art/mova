@@ -24,8 +24,8 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
-          grep -Fq '2026년 12월 서비스 기능 업데이트 안내' notice.html
-          grep -Fq '업데이트 내역 보기' index.html
+          grep -Fq '하위 서비스 통합 검색 기능 추가' notice.html
+          grep -Fq '카테고리별 공지 보기' index.html
           grep -Fq 'portfolio-search-input' index.html
           mkdir release-assets
           rsync -a --exclude='.git/' --exclude='.github/' --exclude='release-assets/' ./ release-assets/
@@ -55,9 +55,9 @@ jobs:
           npx --yes wrangler@4 deploy --config wrangler.release.json
           for attempt in 1 2 3 4 5 6 7 8; do
             if curl -fsSL --connect-timeout 8 --max-time 30 'https://tcflick.com/notice' -o /tmp/tcflick-notice &&
-               grep -Fq '2026년 12월 서비스 기능 업데이트 안내' /tmp/tcflick-notice &&
+               grep -Fq '하위 서비스 통합 검색 기능 추가' /tmp/tcflick-notice &&
                curl -fsSL --connect-timeout 8 --max-time 30 'https://tcflick.com/' -o /tmp/tcflick-home &&
-               grep -Fq '업데이트 내역 보기' /tmp/tcflick-home; then
+               grep -Fq '카테고리별 공지 보기' /tmp/tcflick-home; then
               echo 'TCFLICK_NOTICE_AND_BANNER_VERIFIED'
               exit 0
             fi
