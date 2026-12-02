@@ -1,0 +1,72 @@
+name: Publish NOVIQ and MUNSUDAM after approval
+on:
+  push:
+    branches: [feature/2026-12-upgrade]
+    paths: [".github/workflows/release-secondary-deploy.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  noviq:
+    name: Deploy NOVIQ Worker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: kjh9410065-art/noviq
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy approved static assets to existing flick-calc Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          grep -q 'name = "flick-calc"' wrangler.toml
+          node scripts/verify-calculators.mjs
+          npx --yes wrangler@4 deploy --config wrangler.toml
+          for attempt in 1 2 3 4 5 6 7; do
+            if curl -fsSL --connect-timeout 10 --max-time 20 'https://noviq.tcflick.com/seller-profit.html' -o /tmp/newcalc &&
+               grep -Fq '온라인 판매자 순수익 계산기' /tmp/newcalc; then
+              echo 'NOVIQ_PRODUCTION_VERIFIED'
+              exit 0
+            fi
+            sleep 4
+          done
+          echo '::error::NOVIQ main deployment does not appear on its official domain'
+          exit 1
+  munsudam:
+    name: Deploy MUNSUDAM Pages project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: kjh9410065-art/MUNSUDAM
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy approved static site to existing Pages project
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          grep -q 'signature-pad' script.js
+          mkdir -p /tmp/munsudam-release
+          rsync -a --exclude='.git/' --exclude='.github/' ./ /tmp/munsudam-release/
+          npx --yes wrangler@4 pages deploy /tmp/munsudam-release --project-name munsudam --branch main
+          for attempt in 1 2 3 4 5 6 7; do
+            if curl -fsSL --connect-timeout 10 --max-time 20 'https://munsudam.tcflick.com/script.js' -o /tmp/script &&
+               grep -Fq 'signature-pad' /tmp/script; then
+              echo 'MUNSUDAM_PRODUCTION_VERIFIED'
+              exit 0
+            fi
+            sleep 4
+          done
+          echo '::error::MUNSUDAM main deployment does not appear on its official domain'
+          exit 1
