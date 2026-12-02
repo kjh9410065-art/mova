@@ -98,6 +98,15 @@ jobs:
             async fetch(request, env, ctx) {
               const response = await original.fetch(request, env, ctx);
               const headers = new Headers(response.headers);
+              // Keep original production-domain redirects inside the MINGKA preview.
+              const requestUrl = new URL(request.url);
+              const location = headers.get("location");
+              if (requestUrl.hostname === "mingka-upgrade-preview.carpick.workers.dev" && location) {
+                const redirectUrl = new URL(location, request.url);
+                if (redirectUrl.hostname === "mingka.tcflick.com") {
+                  headers.set("location", new URL(redirectUrl.pathname + redirectUrl.search + redirectUrl.hash, requestUrl.origin).href);
+                }
+              }
               headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
               headers.set("Cache-Control", "no-store");
               return new Response(response.body, {
@@ -150,7 +159,16 @@ jobs:
           URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]+\.workers\.dev' /tmp/preview-deploy.log | tail -1)"
           test -n "$URL" || { echo "::error::No preview URL in Wrangler output"; exit 1; }
           echo "Preview website: $URL"
-          curl -fsSL --retry 7 --retry-delay 3 --retry-all-errors --connect-timeout 12 "$URL$CHECK_PATH" -o /tmp/preview-verify.txt
-          grep -Fq "$CHECK_TEXT" /tmp/preview-verify.txt || { echo "::error::Preview feature check failed at $URL$CHECK_PATH"; exit 1; }
+          VERIFIED=0
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if curl -fsSL --max-time 30 "$URL$CHECK_PATH" -o /tmp/preview-verify.txt &&
+               grep -Fq "$CHECK_TEXT" /tmp/preview-verify.txt; then
+              VERIFIED=1
+              break
+            fi
+            echo "Preview propagation or feature content pending ($attempt/8)"
+            sleep 3
+          done
+          test "$VERIFIED" -eq 1 || { echo "::error::Preview feature check failed at $URL$CHECK_PATH"; exit 1; }
           curl -fsSI --retry 7 --retry-delay 2 --retry-all-errors "$URL/" | grep -i 'x-robots-tag: noindex' || { echo "::error::Preview missing noindex headers"; exit 1; }
           echo "PREVIEW_VERIFIED=$URL"
