@@ -1,0 +1,76 @@
+name: Verify seven public preview websites
+
+on:
+  push:
+    branches:
+      - feature/2026-12-upgrade
+    paths:
+      - ".github/workflows/preview-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify homepage, new feature route and preview search exclusion
+        run: |
+          set -u
+          FAILURES=0
+          while IFS='|' read -r site path needle; do
+            [[ -z "$site" ]] && continue
+            URL="https://$site.carpick.workers.dev"
+            echo "== $URL$path =="
+            if curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --max-time 30 "$URL$path" -o /tmp/preview-feature.html; then
+              if grep -Fq "$needle" /tmp/preview-feature.html; then
+                echo "PASS: $site feature content"
+              else
+                echo "::error::Missing expected feature marker $needle at $URL$path"
+                FAILURES=$((FAILURES+1))
+              fi
+            else
+              echo "::error::Preview feature route inaccessible: $URL$path"
+              FAILURES=$((FAILURES+1))
+            fi
+          done <<'EOF'
+          nerding-upgrade-preview|/workflow/|작업 전체를 설계하세요
+          tcflick-upgrade-preview|/|portfolio-search-input
+          mingka-upgrade-preview|/total-cost-compare.html|scenario-list
+          movoka-upgrade-preview|/|fav-toggle
+          noviq-upgrade-preview|/seller-profit.html|온라인 판매자 순수익
+          munsudam-upgrade-preview|/script.js|signature-pad
+          flickphoto-upgrade-preview|/app.js|extractPalette
+          EOF
+          for site in tcflick mingka movoka noviq munsudam flickphoto; do
+            URL="https://$site-upgrade-preview.carpick.workers.dev/"
+            HEADER="$(curl -fsSI --retry 3 --retry-delay 2 "$URL" || true)"
+            if echo "$HEADER" | grep -qi 'x-robots-tag: noindex'; then
+              echo "PASS: $site noindex"
+            else
+              echo "::warning::Missing noindex header: $site"
+            fi
+          done
+          echo "=== MINGKA detailed paths and redirects ==="
+          for path in / /total-cost-compare.html /total-cost-compare /total-cost-compare/; do
+            echo "MINGKA PATH: $path"
+            curl -sS -L -D /tmp/mingka-h -o /tmp/mingka-b -w 'CODE=%{http_code} EFFECTIVE=%{url_effective}\n' --max-time 18 "https://mingka-upgrade-preview.carpick.workers.dev$path" || true
+            grep -Ei '^(HTTP/|location:|x-robots-tag:)' /tmp/mingka-h || true
+            grep -Eo '<title>[^<]*|scenario-list|mingka\.tcflick\.com' /tmp/mingka-b | head -10 || true
+          done
+          MINGKA_FINAL="$(curl -fsSL --retry 4 --retry-delay 2 -o /tmp/mingka-short.html -w '%{url_effective}' 'https://mingka-upgrade-preview.carpick.workers.dev/total-cost-compare' || true)"
+          if [[ "$MINGKA_FINAL" == 'https://mingka-upgrade-preview.carpick.workers.dev/total-cost-compare.html' ]] &&
+             grep -Fq 'scenario-list' /tmp/mingka-short.html; then
+            echo "PASS: MINGKA short URL stays in the preview and loads new feature"
+          else
+            echo "::error::MINGKA short URL left preview or failed feature check: $MINGKA_FINAL"
+            FAILURES=$((FAILURES+1))
+          fi
+          if curl -fsSI 'https://nerding-upgrade-preview.carpick.workers.dev/' | grep -qi 'x-robots-tag: noindex'; then
+            echo "PASS: NERDING preview noindex"
+          else
+            echo "::error::NERDING preview noindex missing"
+            FAILURES=$((FAILURES+1))
+          fi
+          test "$FAILURES" -eq 0

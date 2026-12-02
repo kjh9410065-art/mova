@@ -36,6 +36,7 @@ const tools = [
  {href:"/tools/number",icon:"number",title:"숫자 포맷터",desc:"큰 숫자에 구분을 넣고 만·억·조 단위로 확인합니다."},
  {href:"/tools/discount",icon:"discount",title:"연속 할인 계산기",desc:"여러 할인율을 순서대로 적용한 실제 최종 가격을 계산합니다."},
  {href:"/compare",icon:"compare",title:"AI 서비스 비교",desc:"대표 AI 서비스를 기능과 용도 중심으로 한눈에 비교합니다."},
+ {href:"/workflow",icon:"guide",title:"AI 작업 조합 추천",desc:"쇼츠·상품 이미지·리서치·챗봇 작업에 필요한 도구를 단계별로 연결합니다."},
  {href:"/guides",icon:"guide",title:"목적별 선택 가이드",desc:"쇼츠·이미지·챗봇·음성 등 만들고 싶은 결과물부터 서비스를 찾습니다."}
 ];
 
