@@ -1,4 +1,4 @@
-name: Diagnose isolated preview endpoints
+name: Verify seven public preview websites
 
 on:
   push:
@@ -12,16 +12,44 @@ permissions:
   contents: read
 
 jobs:
-  diagnose:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect preview response headers and bodies without modifying sites
+      - name: Verify homepage, new feature route and preview search exclusion
         run: |
           set -u
-          for host in nerding-upgrade-preview tcflick-upgrade-preview mingka-upgrade-preview movoka-upgrade-preview noviq-upgrade-preview munsudam-upgrade-preview flickphoto-upgrade-preview; do
-            echo "======= $host ======="
-            curl -sSL -D /tmp/preview-headers -o /tmp/preview-body --max-time 12 -w 'STATUS=%{http_code} URL=%{url_effective} REMOTE=%{remote_ip}\n' "https://$host.carpick.workers.dev/" || true
-            grep -Ei '^(HTTP/|server:|cf-ray:|location:|content-type:|x-robots-tag:)' /tmp/preview-headers || true
-            head -c 350 /tmp/preview-body || true
-            echo
+          FAILURES=0
+          while IFS='|' read -r site path needle; do
+            [[ -z "$site" ]] && continue
+            URL="https://$site.carpick.workers.dev"
+            echo "== $URL$path =="
+            if curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --max-time 30 "$URL$path" -o /tmp/preview-feature.html; then
+              if grep -Fq "$needle" /tmp/preview-feature.html; then
+                echo "PASS: $site feature content"
+              else
+                echo "::error::Missing expected feature marker $needle at $URL$path"
+                FAILURES=$((FAILURES+1))
+              fi
+            else
+              echo "::error::Preview feature route inaccessible: $URL$path"
+              FAILURES=$((FAILURES+1))
+            fi
+          done <<'EOF'
+          nerding-upgrade-preview|/workflow/|작업 전체를 설계하세요
+          tcflick-upgrade-preview|/|portfolio-search-input
+          mingka-upgrade-preview|/total-cost-compare.html|scenario-list
+          movoka-upgrade-preview|/|fav-toggle
+          noviq-upgrade-preview|/seller-profit.html|온라인 판매자 순수익
+          munsudam-upgrade-preview|/script.js|signature-pad
+          flickphoto-upgrade-preview|/app.js|extractPalette
+          EOF
+          for site in tcflick mingka movoka noviq munsudam flickphoto; do
+            URL="https://$site-upgrade-preview.carpick.workers.dev/"
+            HEADER="$(curl -fsSI --retry 3 --retry-delay 2 "$URL" || true)"
+            if echo "$HEADER" | grep -qi 'x-robots-tag: noindex'; then
+              echo "PASS: $site noindex"
+            else
+              echo "::warning::Missing noindex header: $site"
+            fi
           done
+          test "$FAILURES" -eq 0
