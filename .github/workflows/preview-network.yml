@@ -122,6 +122,11 @@ jobs:
           EOF
           fi
           printf '%s\n' '{"name":"'"$PREVIEW_NAME"'","main":"./preview-worker.mjs","workers_dev":true,"compatibility_date":"2026-09-13","assets":{"directory":"'"$ASSET_DIR"'","binding":"ASSETS","run_worker_first":true,"html_handling":"auto-trailing-slash"}}' > wrangler.preview.json
+          # MINGKA preserves direct .html routes. The generic canonicalization
+          # would rewrite the URL and cause the production Worker to redirect.
+          if [[ "$PREVIEW_NAME" == "mingka-upgrade-preview" ]]; then
+            sed -i 's/"html_handling":"auto-trailing-slash"/"html_handling":"none"/' wrangler.preview.json
+          fi
           node -e "const c=require('./wrangler.preview.json');if(!c.name.endsWith('-upgrade-preview')||c.workers_dev!==true||c.routes||c.route)process.exit(1)"
           echo "Preview worker name: $PREVIEW_NAME"
           echo "Source commit: $(git rev-parse HEAD)"
@@ -145,7 +150,7 @@ jobs:
           URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]+\.workers\.dev' /tmp/preview-deploy.log | tail -1)"
           test -n "$URL" || { echo "::error::No preview URL in Wrangler output"; exit 1; }
           echo "Preview website: $URL"
-          curl -fsSL --retry 7 --retry-delay 3 --connect-timeout 12 "$URL$CHECK_PATH" -o /tmp/preview-verify.txt
+          curl -fsSL --retry 7 --retry-delay 3 --retry-all-errors --connect-timeout 12 "$URL$CHECK_PATH" -o /tmp/preview-verify.txt
           grep -Fq "$CHECK_TEXT" /tmp/preview-verify.txt || { echo "::error::Preview feature check failed at $URL$CHECK_PATH"; exit 1; }
-          curl -fsSI --retry 3 "$URL/" | grep -i 'x-robots-tag: noindex' || { echo "::error::Preview missing noindex headers"; exit 1; }
+          curl -fsSI --retry 7 --retry-delay 2 --retry-all-errors "$URL/" | grep -i 'x-robots-tag: noindex' || { echo "::error::Preview missing noindex headers"; exit 1; }
           echo "PREVIEW_VERIFIED=$URL"
