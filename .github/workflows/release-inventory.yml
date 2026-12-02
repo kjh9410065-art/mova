@@ -1,0 +1,40 @@
+name: Inventory Cloudflare project bindings for release
+on:
+  push:
+    branches: [feature/2026-12-upgrade]
+    paths: [".github/workflows/release-inventory.yml"]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List project names and linked production GitHub sources
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$TOKEN" && test -n "$ACCOUNT"
+          curl -fsS -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects?per_page=100" -o /tmp/pages.json
+          python3 - <<'PY'
+          import json
+          d=json.load(open('/tmp/pages.json'))
+          print('API success:',d.get('success'))
+          for x in d.get('result') or []:
+            name=x.get('name')
+            sub=x.get('subdomain')
+            prod=x.get('production_branch')
+            source=x.get('source',{})
+            config=source.get('config') or {}
+            print('PAGES',name,sub,'production_branch=',prod,'github_repo=',config.get('owner'),config.get('repo_name'))
+          PY
+          curl -fsS -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts" -o /tmp/scripts.json || true
+          python3 - <<'PY'
+          import json
+          try:
+            d=json.load(open('/tmp/scripts.json'))
+            print('Workers API success:',d.get('success'))
+            for x in d.get('result') or []: print('WORKER',x.get('id'))
+          except Exception as e: print('Workers inventory unavailable:',str(e))
+          PY
