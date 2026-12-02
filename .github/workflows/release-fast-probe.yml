@@ -1,0 +1,30 @@
+name: Fast production rollout probe
+on:
+  push:
+    branches: [feature/2026-12-upgrade]
+    paths: [".github/workflows/release-fast-probe.yml"]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: tcflick, url: "https://tcflick.com/", needle: "portfolio-search-input"}
+          - {name: mingka, url: "https://mingka.tcflick.com/total-cost-compare.html", needle: "scenario-list"}
+          - {name: nerding, url: "https://nerding.tcflick.com/workflow/", needle: "작업 전체를 설계하세요"}
+          - {name: movoka, url: "https://movoka.tcflick.com/", needle: "fav-toggle"}
+          - {name: noviq, url: "https://noviq.tcflick.com/seller-profit.html", needle: "온라인 판매자 순수익"}
+          - {name: munsudam, url: "https://munsudam.tcflick.com/script.js", needle: "signature-pad"}
+          - {name: flickphoto, url: "https://photo.tcflick.com/app.js", needle: "extractPalette"}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify latest production page
+        env:
+          URL: ${{ matrix.url }}
+          NEEDLE: ${{ matrix.needle }}
+        run: |
+          set -euo pipefail
+          curl -sSL --connect-timeout 7 --max-time 25 -D /tmp/h -o /tmp/body -w 'HTTP=%{http_code} EFFECTIVE=%{url_effective}\n' "$URL"
+          if grep -Fq "$NEEDLE" /tmp/body; then echo 'FEATURE_PRESENT'; else echo "::error::FEATURE_NOT_PUBLISHED"; exit 1; fi
