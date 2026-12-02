@@ -59,4 +59,18 @@ jobs:
             grep -Ei '^(HTTP/|location:|x-robots-tag:)' /tmp/mingka-h || true
             grep -Eo '<title>[^<]*|scenario-list|mingka\.tcflick\.com' /tmp/mingka-b | head -10 || true
           done
+          MINGKA_FINAL="$(curl -fsSL --retry 4 --retry-delay 2 -o /tmp/mingka-short.html -w '%{url_effective}' 'https://mingka-upgrade-preview.carpick.workers.dev/total-cost-compare' || true)"
+          if [[ "$MINGKA_FINAL" == 'https://mingka-upgrade-preview.carpick.workers.dev/total-cost-compare.html' ]] &&
+             grep -Fq 'scenario-list' /tmp/mingka-short.html; then
+            echo "PASS: MINGKA short URL stays in the preview and loads new feature"
+          else
+            echo "::error::MINGKA short URL left preview or failed feature check: $MINGKA_FINAL"
+            FAILURES=$((FAILURES+1))
+          fi
+          if curl -fsSI 'https://nerding-upgrade-preview.carpick.workers.dev/' | grep -qi 'x-robots-tag: noindex'; then
+            echo "PASS: NERDING preview noindex"
+          else
+            echo "::error::NERDING preview noindex missing"
+            FAILURES=$((FAILURES+1))
+          fi
           test "$FAILURES" -eq 0
