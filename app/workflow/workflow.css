@@ -1,5 +1,5 @@
-.workflow-page{max-width:1140px;margin:0 auto;padding:0 22px 90px;color:var(--text,#e9eef8)}
-.workflow-top{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:23px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.12))}
+.workflow-page{max-width:1140px;margin:0 auto;padding:0 22px 90px;color:#17171c}
+.workflow-top{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:23px 0;border-bottom:1px solid #dbe2ec}
 .workflow-brand{font-size:21px;font-weight:900;letter-spacing:-.7px;text-decoration:none}.workflow-brand span{font-size:13px;font-weight:700;opacity:.7}
 .workflow-top nav{display:flex;gap:18px;flex-wrap:wrap}.workflow-top nav a{font-size:13px;font-weight:750;text-decoration:none}
 .workflow-hero{padding:70px 0 40px}.workflow-kicker{font-size:11px;font-weight:900;letter-spacing:.16em;color:#5c83e5}
@@ -32,3 +32,20 @@
 .workflow-note{padding:17px;border-radius:12px;background:rgba(82,127,234,.08);font-size:12px;opacity:.78;line-height:1.8}
 .workflow-warning{color:#d05b5b}.workflow-page button:focus-visible,.workflow-page a:focus-visible{outline:3px solid #638fff;outline-offset:3px}
 @media(max-width:700px){.workflow-page{padding:0 14px 60px}.workflow-top{align-items:flex-start;flex-direction:column}.workflow-hero{padding:48px 0 28px}.workflow-task-grid{grid-template-columns:1fr}.workflow-controls,.workflow-results{padding:19px}.workflow-results-head{align-items:flex-start;flex-direction:column}.workflow-step{grid-template-columns:38px minmax(0,1fr);gap:9px}.workflow-step-number{height:38px}.workflow-step-title{align-items:flex-start;flex-direction:column}.workflow-tool-top{align-items:flex-start;flex-direction:column}}
+
+/* Workflow styles must remain legible in both the default light theme
+   and NERDING's html[data-theme="dark"] mode. */
+html[data-theme="dark"] .workflow-page{color:#eef2fa}
+html[data-theme="dark"] .workflow-top{border-bottom-color:#384355}
+html[data-theme="dark"] .workflow-controls,
+html[data-theme="dark"] .workflow-results{background:#1d2533;border-color:#39475b}
+html[data-theme="dark"] .workflow-task-grid button,
+html[data-theme="dark"] .workflow-mode-group button{border-color:#39475b;color:#eef2fa}
+html[data-theme="dark"] .workflow-task-grid button.selected,
+html[data-theme="dark"] .workflow-mode-group button.selected{border-color:#8eb0ff;background:#263b60}
+html[data-theme="dark"] .workflow-tool{background:#23334d;border-color:#526c95}
+html[data-theme="dark"] .workflow-step{border-top-color:#39475b}
+html[data-theme="dark"] .workflow-note{background:#24334d}
+html[data-theme="dark"] .workflow-kicker,
+html[data-theme="dark"] .workflow-tool-links a,
+html[data-theme="dark"] .workflow-alternatives a{color:#a8c0ff}
