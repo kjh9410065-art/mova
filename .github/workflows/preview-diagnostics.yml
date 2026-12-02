@@ -1,0 +1,27 @@
+name: Diagnose isolated preview endpoints
+
+on:
+  push:
+    branches:
+      - feature/2026-12-upgrade
+    paths:
+      - ".github/workflows/preview-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect preview response headers and bodies without modifying sites
+        run: |
+          set -u
+          for host in nerding-upgrade-preview tcflick-upgrade-preview mingka-upgrade-preview movoka-upgrade-preview noviq-upgrade-preview munsudam-upgrade-preview flickphoto-upgrade-preview; do
+            echo "======= $host ======="
+            curl -sSL -D /tmp/preview-headers -o /tmp/preview-body --max-time 12 -w 'STATUS=%{http_code} URL=%{url_effective} REMOTE=%{remote_ip}\n' "https://$host.carpick.workers.dev/" || true
+            grep -Ei '^(HTTP/|server:|cf-ray:|location:|content-type:|x-robots-tag:)' /tmp/preview-headers || true
+            head -c 350 /tmp/preview-body || true
+            echo
+          done
