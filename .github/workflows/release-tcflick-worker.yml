@@ -1,0 +1,67 @@
+name: Publish TCFLiCK December announcement
+on:
+  push:
+    branches: [feature/2026-12-upgrade]
+    paths: [".github/workflows/release-tcflick-worker.yml"]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: kjh9410065-art/tcflick
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy official static TCFLiCK Worker with the update announcement
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          grep -Fq '2026년 12월 서비스 기능 업데이트 안내' notice.html
+          grep -Fq '업데이트 내역 보기' index.html
+          grep -Fq 'portfolio-search-input' index.html
+          mkdir release-assets
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='release-assets/' ./ release-assets/
+          cat > release-worker.mjs <<'EOF'
+          // TCFLiCK portfolio and notices are served as static assets.
+          export default {
+            async fetch(request, env) {
+              return env.ASSETS.fetch(request);
+            }
+          };
+          EOF
+          cat > wrangler.release.json <<'EOF'
+          {
+            "name": "tcflick",
+            "main": "./release-worker.mjs",
+            "workers_dev": false,
+            "compatibility_date": "2026-09-13",
+            "assets": {
+              "directory": "./release-assets",
+              "binding": "ASSETS",
+              "run_worker_first": true,
+              "html_handling": "auto-trailing-slash"
+            }
+          }
+          EOF
+          node -e "let c=require('./wrangler.release.json');if(c.name!=='tcflick'||c.workers_dev!==false||c.routes||c.route)process.exit(1)"
+          npx --yes wrangler@4 deploy --config wrangler.release.json
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if curl -fsSL --connect-timeout 8 --max-time 30 'https://tcflick.com/notice' -o /tmp/tcflick-notice &&
+               grep -Fq '2026년 12월 서비스 기능 업데이트 안내' /tmp/tcflick-notice &&
+               curl -fsSL --connect-timeout 8 --max-time 30 'https://tcflick.com/' -o /tmp/tcflick-home &&
+               grep -Fq '업데이트 내역 보기' /tmp/tcflick-home; then
+              echo 'TCFLICK_NOTICE_AND_BANNER_VERIFIED'
+              exit 0
+            fi
+            sleep 4
+          done
+          echo '::error::TCFLiCK public announcement and banner were not visible on production'
+          exit 1
