@@ -12,6 +12,8 @@ jobs:
       matrix:
         include:
           - {name: tcflick, url: "https://tcflick.com/", needle: "portfolio-search-input"}
+          - {name: tcflick-release-banner, url: "https://tcflick.com/", needle: "업데이트 내역 보기"}
+          - {name: tcflick-notice, url: "https://tcflick.com/notice", needle: "2026년 12월 서비스 기능 업데이트 안내"}
           - {name: mingka, url: "https://mingka.tcflick.com/total-cost-compare.html", needle: "scenario-list"}
           - {name: nerding, url: "https://nerding.tcflick.com/workflow/", needle: "작업 전체를 설계하세요"}
           - {name: movoka, url: "https://movoka.tcflick.com/", needle: "fav-toggle"}
