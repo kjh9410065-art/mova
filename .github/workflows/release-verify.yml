@@ -1,0 +1,43 @@
+name: Verify 2026-12 approved production feature release
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/release-verify.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check each official public site for its new feature
+        run: |
+          set -u
+          failure=0
+          while IFS='|' read -r label url marker; do
+            echo "### $label : $url"
+            good=0
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL --connect-timeout 10 --max-time 40 "$url" -o /tmp/release-content &&
+                 grep -Fq "$marker" /tmp/release-content; then
+                echo "RELEASE_OK $label $url"
+                good=1
+                break
+              fi
+              echo "Waiting for deployment or content propagation: $label attempt $attempt"
+              sleep 8
+            done
+            if [[ "$good" -ne 1 ]]; then
+              echo "::error::RELEASE_MISSING $label $url ($marker)"
+              failure=1
+            fi
+          done <<'EOF'
+          TCFLiCK|https://tcflick.com/|portfolio-search-input
+          MINGKA|https://mingka.tcflick.com/total-cost-compare.html|scenario-list
+          NERDING|https://nerding.tcflick.com/workflow/|작업 전체를 설계하세요
+          MOVOKA|https://movoka.tcflick.com/|fav-toggle
+          NOVIQ|https://noviq.tcflick.com/seller-profit.html|온라인 판매자 순수익
+          MUNSUDAM|https://munsudam.tcflick.com/script.js|signature-pad
+          FLICKPHOTO|https://photo.tcflick.com/app.js|extractPalette
+          EOF
+          exit "$failure"
