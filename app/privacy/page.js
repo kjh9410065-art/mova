@@ -15,7 +15,7 @@ export default function PrivacyPage() {
         <p className="legalKicker">PRIVACY</p>
         <h1>개인정보처리방침</h1>
         <p className="legalLead">NERDING은 서비스 이용에 필요한 범위에서만 정보를 처리하며, 이용자의 개인정보를 불필요하게 수집하지 않습니다.</p>
-        <section><h2>1. 개인정보처리자 및 문의</h2><p>NERDING은 현재 개인 운영 형태로 운영됩니다. 개인정보 관련 문의 및 권리행사 요청은 <a href="mailto:kjh9410065@gmail.com">kjh9410065@gmail.com</a>으로 보내주세요.</p></section>
+        <section><h2>1. 개인정보처리자 및 문의</h2><p>NERDING의 개인정보처리자는 JHTC(제이치티씨)입니다. 개인정보 관련 문의 및 권리행사 요청은 <a href="mailto:kjh9410065@gmail.com">kjh9410065@gmail.com</a>으로 보내주세요.</p></section>
         <section><h2>2. 수집·처리하는 정보</h2><p>NERDING은 별도의 회원가입 없이 대부분의 기능을 이용할 수 있습니다. 즐겨찾기와 비교 목록 등 일부 설정은 이용자의 브라우저 저장공간에 저장될 수 있습니다.</p><p>문의 이메일을 이용하는 경우 이용자가 직접 제공한 이메일 주소와 문의 내용이 답변 및 처리 목적으로 사용될 수 있습니다.</p></section>
         <section><h2>3. 자동 처리 정보</h2><p>웹서비스 운영 과정에서 접속 시각, IP 주소, 브라우저·기기 정보, 오류기록 등 기술적 정보가 호스팅·보안 인프라를 통해 처리될 수 있습니다.</p></section>
         <section><h2>4. 외부 서비스 및 광고</h2><p>NERDING은 서비스 추천과 운영을 위해 외부 AI·개발 서비스로 연결되는 링크를 제공할 수 있습니다. Google AdSense 등의 광고 서비스를 사용하는 경우 광고 제공 과정에서 쿠키 또는 유사 기술이 사용될 수 있습니다.</p></section>
